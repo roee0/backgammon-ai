@@ -1,0 +1,167 @@
+
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backgammon AI</title>
+<style>
+body {
+  background:#101827;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  padding:20px;
+}
+.container {
+  max-width:760px;
+  margin:auto;
+  background:#1e293b;
+  padding:24px;
+  border-radius:18px;
+}
+button {
+  padding:13px 20px;
+  margin:5px;
+  border:0;
+  border-radius:9px;
+  cursor:pointer;
+  font-size:16px;
+}
+.primary {background:#16a34a;color:white}
+.secondary {background:#334155;color:white}
+.stop {background:#dc2626;color:white}
+canvas {
+  width:100%;
+  margin-top:20px;
+  border-radius:10px;
+}
+#status {color:#86efac}
+.active {outline:2px solid #22c55e}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎲 Backgammon AI</h1>
+<p>מנתח לוח שש בש</p>
+
+<h3>בחר מצב עבודה</h3>
+<button class="secondary" id="singleBtn"
+ onclick="setMode('single')">📷 צילום בודד</button>
+<button class="secondary" id="liveBtn"
+ onclick="setMode('live')">🔴 LIVE אוטומטי</button>
+
+<p id="status">ממתין לשיתוף מסך</p>
+
+<button class="primary" onclick="startCapture()">
+התחל שיתוף מסך
+</button>
+<button class="primary" onclick="analyzeCapture()">
+צלם עכשיו
+</button>
+<button class="stop" onclick="stopCapture()">
+עצור
+</button>
+
+<canvas id="canvas"></canvas>
+
+<p id="result">
+ממתין לצילום לוח
+</p>
+<p style="color:#94a3b8;font-size:13px">
+גרסת צילום ראשונית – מנוע הניתוח עדיין לא מחובר.
+</p>
+</div>
+
+<script>
+let stream = null;
+let video = document.createElement("video");
+let timer = null;
+let mode = "single";
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const status = document.getElementById("status");
+const result = document.getElementById("result");
+
+function setMode(value) {
+  mode = value;
+  document.getElementById("singleBtn")
+    .classList.toggle("active", value === "single");
+  document.getElementById("liveBtn")
+    .classList.toggle("active", value === "live");
+
+  if (stream) startMode();
+}
+
+async function startCapture() {
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 5 },
+      audio: false
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    stream.getVideoTracks()[0].onended = stopCapture;
+
+    status.textContent = "שיתוף מסך פעיל";
+    startMode();
+  } catch (error) {
+    status.textContent = "שגיאה: " + error.message;
+  }
+}
+
+function takeFrame() {
+  if (!stream || !video.videoWidth) return;
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.drawImage(video, 0, 0);
+
+  status.textContent =
+    "התמונה עודכנה: " + new Date().toLocaleTimeString();
+}
+
+function analyzeCapture() {
+  if (!stream) {
+    status.textContent = "יש להתחיל שיתוף מסך קודם";
+    return;
+  }
+
+  takeFrame();
+  result.textContent =
+    "צילום התקבל. זיהוי הלוח ומנוע הניתוח יתווספו בשלב הבא.";
+}
+
+function startMode() {
+  clearInterval(timer);
+  timer = null;
+
+  if (mode === "single") {
+    status.textContent = "מוכן לצילום בודד";
+  } else {
+    takeFrame();
+    timer = setInterval(takeFrame, 1500);
+    status.textContent = "מצב LIVE – קליטת מסך פעילה";
+  }
+}
+
+function stopCapture() {
+  clearInterval(timer);
+  timer = null;
+
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+
+  video.srcObject = null;
+  status.textContent = "הצילום הופסק";
+}
+
+setMode("single");
+</script>
+</body>
+</html>
